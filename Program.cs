@@ -9,20 +9,30 @@ class Program
 {
     static void Main()
     {
-        // Catalogo en arrays paralelos: el mismo indice es la misma zapatilla
+        // catalogo en arrays paralelos
         // 0 a 2 Nike, 3 a 5 Adidas, 6 a 8 NewBalance
         string[] marcas = { "Nike", "Adidas", "NewBalance" };
         string[] nombres = { "Nike Vomero Plus", "Nike Maxfly 2", "Nike AirForce 1",
-                             "Adidas Adizero EVO SL", "Adidas Prime SP 4", "Adidas Campus",
-                             "NewBalance Fuelcell Rebel V5", "NewBalance FuelCell SuperComp PWR-X v3", "NewBalance 1906 utility" };
+                            "Adidas Adizero EVO SL", "Adidas Prime SP 4", "Adidas Campus",
+                            "NewBalance Fuelcell Rebel V5", "NewBalance FuelCell SuperComp PWR-X v3", "NewBalance 1906 utility" };
         double[] precios = { 180, 220, 120, 180, 220, 120, 120, 170, 120 };
         int[] stock = { 23, 12, 34, 15, 6, 44, 33, 3, 28 };
 
-        // Complementos y modalidades, tambien en arrays paralelos
+        // complementos y modalidades
         string[] complementos = { "Calcetines", "Plantillas", "Kit de limpieza" };
         double[] preciosComplementos = { 8, 15, 10 };
         string[] modalidades = { "Recogida en tienda", "Envio a domicilio" };
         double[] costesEnvio = { 0, 5 };
+
+        // Historiales
+        List<string> historialClientes = new List<string>();
+        List<int> historialPares = new List<int>();
+        List<double> historialTotales = new List<double>();
+
+        // ticket por numero de venta
+        Dictionary<int, string> tickets = new Dictionary<int, string>();
+
+        int[,] informe = new int[marcas.Length, modalidades.Length];
 
         double dineroGanado = 0;
         double dineroGastado = 0;
@@ -37,9 +47,14 @@ class Program
 
             if (opcionPrincipal == 1)
             {
-                NuevaCompra(marcas, nombres, precios, stock, complementos, preciosComplementos, modalidades, costesEnvio);
+                // devuelve lo cobrado, o 0 si se cancela
+                dineroGanado += NuevaCompra(marcas, nombres, precios, stock, complementos, preciosComplementos, modalidades, costesEnvio, historialClientes, historialPares, historialTotales, tickets, informe);
             }
-            else if (opcionPrincipal >= 2 && opcionPrincipal <= 4)
+            else if (opcionPrincipal == 3)
+            {
+                MostrarHistorial(historialClientes, historialTotales, tickets);
+            }
+            else if (opcionPrincipal == 2 || opcionPrincipal == 4)
             {
                 Console.WriteLine("Opcion en construccion");
             }
@@ -49,7 +64,7 @@ class Program
             }
             else if (opcionPrincipal == 6)
             {
-                // el metodo devuelve lo que ha costado la reposicion
+                // devuelve lo que ha costado la reponer
                 dineroGastado += ReponerInventario(marcas, nombres, precios, stock);
             }
             else
@@ -75,7 +90,6 @@ class Program
         Console.WriteLine("0. Salir");
     }
 
-    // Pide un numero y lo repite hasta que este entre el minimo y el maximo
     static int LeerOpcion(string mensaje, int minimo, int maximo)
     {
         int opcion;
@@ -94,7 +108,7 @@ class Program
         return opcion;
     }
 
-    // Se elige primero la marca y luego el modelo, devuelve el indice del catalogo
+    // se elige la marca y luego el modelo, devuelve el indice
     static int ElegirZapatilla(string[] marcas, string[] nombres, double[] precios)
     {
         Console.WriteLine();
@@ -123,7 +137,7 @@ class Program
         return inicio + opcionModelo - 1;
     }
 
-    // Pide un texto y lo repite si esta vacio o solo tiene espacios
+    // pide un texto y lo repite si esta vacio o solo tiene espacios
     static string LeerTextoObligatorio(string mensaje)
     {
         string texto;
@@ -142,9 +156,7 @@ class Program
         return texto;
     }
 
-    static void NuevaCompra(string[] marcas, string[] nombres, double[] precios, int[] stock,
-                            string[] complementos, double[] preciosComplementos,
-                            string[] modalidades, double[] costesEnvio)
+    static double NuevaCompra(string[] marcas, string[] nombres, double[] precios, int[] stock, string[] complementos, double[] preciosComplementos, string[] modalidades, double[] costesEnvio, List<string> historialClientes, List<int> historialPares, List<double> historialTotales, Dictionary<int, string> tickets, int[,] informe)
     {
         Console.WriteLine();
         Console.WriteLine("--- Cobrar Compra ---");
@@ -156,7 +168,7 @@ class Program
         if (stock[indice] == 0)
         {
             Console.WriteLine("Lo sentimos, " + nombres[indice] + " no esta disponible.");
-            return;
+            return 0;
         }
 
         Console.WriteLine("Numero de pares disponibles: " + stock[indice]);
@@ -167,7 +179,7 @@ class Program
         int modalidad = ElegirModalidad(modalidades, costesEnvio);
         string direccion = "";
 
-        // la posicion 1 es el envio, que necesita direccion
+        // el 1 es para el envio, que necesita direccion
         if (modalidad == 1)
         {
             direccion = LeerTextoObligatorio("Direccion de entrega: ");
@@ -175,28 +187,149 @@ class Program
 
         double total = CalcularTotal(precios[indice], cantidad, seleccion, preciosComplementos, costesEnvio[modalidad]);
 
+        string desglose = PrepararDesglose(precios[indice], cantidad, seleccion, complementos, preciosComplementos, costesEnvio[modalidad], total);
+
         Console.WriteLine();
         Console.WriteLine("--- Resumen de la Compra ---");
         Console.WriteLine("Cliente: " + nombreCliente);
         Console.WriteLine("Producto: " + cantidad + " x " + nombres[indice]);
+        Console.WriteLine("Modalidad: " + modalidades[modalidad]);
+        Console.WriteLine(desglose);
+
+        Console.WriteLine("1. Confirmar Compra");
+        Console.WriteLine("2. Cancelar Compra");
+
+        if (LeerOpcion("Seleccione una opción: ", 1, 2) == 2)
+        {
+            Console.WriteLine("Compra cancelada");
+            return 0;
+        }
+
+        double entregado = CobrarImporte(total);
+        double cambio = entregado - total;
+
+        // aqui la venta ya esta confirmada
+        int numero = historialTotales.Count + 1;
+
+        string ticket = PrepararTicket(numero, nombreCliente, cantidad, nombres[indice], modalidades[modalidad], direccion, desglose, entregado, cambio);
+
+        historialClientes.Add(nombreCliente);
+        historialPares.Add(cantidad);
+        historialTotales.Add(total);
+        tickets.Add(numero, ticket);
+        informe[indice / 3, modalidad]++;
+        stock[indice] -= cantidad;
+
+        Console.WriteLine(ticket);
+
+        if (stock[indice] <= 3)
+        {
+            Console.WriteLine("AVISO: Stock Bajo de: " + nombres[indice]);
+        }
+
+        return total;
+    }
+
+    static string PrepararDesglose(double precio, int cantidad, List<int> seleccion, string[] complementos, double[] preciosComplementos, double envio, double total)
+    {
+        double subtotal = precio * cantidad;
+        double descuento = CalcularDescuento(cantidad);
+
+        string texto = "Zapatillas: " + cantidad + " x " + precio.ToString("F2") + "€ = " + subtotal.ToString("F2") + "€\n";
+        texto += "Descuento: " + (descuento * 100).ToString("F0") + "% = -" + (subtotal * descuento).ToString("F2") + "€\n";
+
+        if (seleccion.Count == 0)
+        {
+            texto += "Complementos: ninguno\n";
+        }
 
         foreach (int i in seleccion)
         {
-            Console.WriteLine("Complemento: " + complementos[i] + " (" + preciosComplementos[i].ToString("F2") + "€)");
+            texto += complementos[i] + ": " + preciosComplementos[i].ToString("F2") + "€\n";
         }
 
-        Console.WriteLine("Modalidad: " + modalidades[modalidad]);
+        texto += "Envio: " + envio.ToString("F2") + "€\n";
+        texto += "TOTAL: " + total.ToString("F2") + "€";
+
+        return texto;
+    }
+
+    // repite el pago hasta que el importe sea suficiente
+    static double CobrarImporte(double total)
+    {
+        double entregado;
+
+        do
+        {
+            Console.Write("Importe entregado por el cliente: ");
+            entregado = double.Parse(Console.ReadLine()!);
+
+            if (entregado < total)
+            {
+                Console.WriteLine("Importe insuficiente, el total es " + total.ToString("F2") + "€");
+            }
+        } while (entregado < total);
+
+        return entregado;
+    }
+
+    static string PrepararTicket(int numero, string nombreCliente, int cantidad, string producto, string modalidad, string direccion, string desglose, double entregado, double cambio)
+    {
+        string texto = "\n-----------------------------------------\n";
+        texto += "            Ticket Alpine&Run\n";
+        texto += "-----------------------------------------\n";
+        texto += "Numero ticket: " + numero + "\n";
+        texto += "Cliente: " + nombreCliente + "\n";
+        texto += "Producto comprado: " + cantidad + " x " + producto + "\n";
+        texto += "Modalidad: " + modalidad + "\n";
 
         if (direccion != "")
         {
-            Console.WriteLine("Direccion: " + direccion);
+            texto += "Direccion: " + direccion + "\n";
         }
 
-        Console.WriteLine("Total: " + total.ToString("F2") + "€");
-        Console.WriteLine("(El pago y la confirmacion llegan en la parte 3)");
+        texto += desglose + "\n";
+        texto += "Entregado: " + entregado.ToString("F2") + "€\n";
+        texto += "Cambio: " + cambio.ToString("F2") + "€\n";
+        texto += "-----------------------------------------\n";
+        texto += "          Gracias por su compra";
+
+        return texto;
     }
 
-    // Permite añadir y quitar complementos sin duplicados, devuelve los indices elegidos
+    // te da las ventas en orden y permite ver un ticket
+    static void MostrarHistorial(List<string> clientes, List<double> totales, Dictionary<int, string> tickets)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Historial ---");
+
+        if (totales.Count == 0)
+        {
+            Console.WriteLine("Hoy no ha habido ventas por el momento");
+            return;
+        }
+
+        for (int i = 0; i < totales.Count; i++)
+        {
+            Console.WriteLine((i + 1) + ". " + clientes[i] + " - " + totales[i].ToString("F2") + "€");
+        }
+
+        int numero = LeerOpcion("Numero de ticket (0 para volver): ", 0, 9999);
+
+        if (numero != 0)
+        {
+            if (tickets.TryGetValue(numero, out string? ticket))
+            {
+                Console.WriteLine(ticket);
+            }
+            else
+            {
+                Console.WriteLine("No existe la venta numero " + numero);
+            }
+        }
+    }
+
+    // para añadir y quitar complementos
     static List<int> ElegirComplementos(string[] complementos, double[] preciosComplementos, double precio, int cantidad)
     {
         List<int> seleccion = new List<int>();
@@ -256,7 +389,7 @@ class Program
         return LeerOpcion("Seleccione una modalidad: ", 1, modalidades.Length) - 1;
     }
 
-    // Descuento segun los pares comprados
+    // descuento segun los pares
     static double CalcularDescuento(int cantidad)
     {
         if (cantidad >= 3)
@@ -271,7 +404,7 @@ class Program
         return 0;
     }
 
-    // El descuento solo se aplica a las zapatillas
+    // el descuento solo se aplica a las zapatillas
     static double CalcularTotal(double precio, int cantidad, List<int> seleccion, double[] preciosComplementos, double envio)
     {
         double total = precio * cantidad * (1 - CalcularDescuento(cantidad));
@@ -281,7 +414,7 @@ class Program
             total += preciosComplementos[i];
         }
 
-        return total + envio;
+        return Math.Round(total + envio, 2);
     }
 
     static void MostrarInventario(string[] nombres, double[] precios, int[] stock)
@@ -305,7 +438,7 @@ class Program
         Console.WriteLine("Valor total del stock: " + valorTotal.ToString("F2") + "€");
     }
 
-    // Suma pares al stock y devuelve el coste (cada par cuesta el 80% del precio de venta)
+    // suma pares al stock y devuelve el coste
     static double ReponerInventario(string[] marcas, string[] nombres, double[] precios, int[] stock)
     {
         Console.WriteLine();
