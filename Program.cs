@@ -12,9 +12,7 @@ class Program
         // catalogo en arrays paralelos
         // 0 a 2 Nike, 3 a 5 Adidas, 6 a 8 NewBalance
         string[] marcas = { "Nike", "Adidas", "NewBalance" };
-        string[] nombres = { "Nike Vomero Plus", "Nike Maxfly 2", "Nike AirForce 1",
-                            "Adidas Adizero EVO SL", "Adidas Prime SP 4", "Adidas Campus",
-                            "NewBalance Fuelcell Rebel V5", "NewBalance FuelCell SuperComp PWR-X v3", "NewBalance 1906 utility" };
+        string[] nombres = { "Nike Vomero Plus", "Nike Maxfly 2", "Nike AirForce 1", "Adidas Adizero EVO SL", "Adidas Prime SP 4", "Adidas Campus", "NewBalance Fuelcell Rebel V5", "NewBalance FuelCell SuperComp PWR-X v3", "NewBalance 1906 utility" };
         double[] precios = { 180, 220, 120, 180, 220, 120, 120, 170, 120 };
         int[] stock = { 23, 12, 34, 15, 6, 44, 33, 3, 28 };
 
@@ -24,7 +22,7 @@ class Program
         string[] modalidades = { "Recogida en tienda", "Envio a domicilio" };
         double[] costesEnvio = { 0, 5 };
 
-        // Historiales
+        // historiales
         List<string> historialClientes = new List<string>();
         List<int> historialPares = new List<int>();
         List<double> historialTotales = new List<double>();
@@ -32,6 +30,7 @@ class Program
         // ticket por numero de venta
         Dictionary<int, string> tickets = new Dictionary<int, string>();
 
+        // ventas por marca y modalidad
         int[,] informe = new int[marcas.Length, modalidades.Length];
 
         double dineroGanado = 0;
@@ -39,7 +38,7 @@ class Program
 
         int opcionPrincipal;
 
-        // Menu principal
+        // menu principal
         do
         {
             MostrarMenu();
@@ -48,15 +47,20 @@ class Program
             if (opcionPrincipal == 1)
             {
                 // devuelve lo cobrado, o 0 si se cancela
-                dineroGanado += NuevaCompra(marcas, nombres, precios, stock, complementos, preciosComplementos, modalidades, costesEnvio, historialClientes, historialPares, historialTotales, tickets, informe);
+                dineroGanado += NuevaCompra(marcas, nombres, precios, stock, complementos, preciosComplementos, modalidades, costesEnvio,
+                                            historialClientes, historialPares, historialTotales, tickets, informe);
             }
             else if (opcionPrincipal == 3)
             {
                 MostrarHistorial(historialClientes, historialTotales, tickets);
             }
-            else if (opcionPrincipal == 2 || opcionPrincipal == 4)
+            else if (opcionPrincipal == 2)
             {
-                Console.WriteLine("Opcion en construccion");
+                MostrarResumen(historialClientes, historialPares, historialTotales, dineroGastado);
+            }
+            else if (opcionPrincipal == 4)
+            {
+                MostrarInforme(marcas, modalidades, informe);
             }
             else if (opcionPrincipal == 5)
             {
@@ -70,6 +74,8 @@ class Program
             else
             {
                 Console.WriteLine();
+                Console.WriteLine("Ventas de la sesion: " + historialTotales.Count);
+                Console.WriteLine("Total acumulado: " + SumarTotales(historialTotales).ToString("F2") + "€");
                 Console.WriteLine("Cerrando Alpine&Run. Balance a final de dia: " + (dineroGanado - dineroGastado).ToString("F2") + "€");
             }
         } while (opcionPrincipal != 0);
@@ -90,6 +96,7 @@ class Program
         Console.WriteLine("0. Salir");
     }
 
+    // pide un numero y lo repite
     static int LeerOpcion(string mensaje, int minimo, int maximo)
     {
         int opcion;
@@ -261,8 +268,7 @@ class Program
 
         do
         {
-            Console.Write("Importe entregado por el cliente: ");
-            entregado = double.Parse(Console.ReadLine()!);
+            entregado = LeerImporte("Importe entregado por el cliente: ");
 
             if (entregado < total)
             {
@@ -271,6 +277,12 @@ class Program
         } while (entregado < total);
 
         return entregado;
+    }
+
+    static double LeerImporte(string mensaje)
+    {
+        Console.Write(mensaje);
+        return double.Parse(Console.ReadLine()!);
     }
 
     static string PrepararTicket(int numero, string nombreCliente, int cantidad, string producto, string modalidad, string direccion, string desglose, double entregado, double cambio)
@@ -287,6 +299,8 @@ class Program
         {
             texto += "Direccion: " + direccion + "\n";
         }
+
+        // Mikel si lees esto estoy cansado pero tengo que acabar porque fui un iresponsable y no toque nada :(
 
         texto += desglose + "\n";
         texto += "Entregado: " + entregado.ToString("F2") + "€\n";
@@ -415,6 +429,95 @@ class Program
         }
 
         return Math.Round(total + envio, 2);
+    }
+
+    static double SumarTotales(List<double> totales)
+    {
+        double suma = 0;
+
+        foreach (double total in totales)
+        {
+            suma += total;
+        }
+
+        return suma;
+    }
+
+    static void MostrarResumen(List<string> clientes, List<int> pares, List<double> totales, double dineroGastado)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Resumen de la sesion ---");
+
+        if (totales.Count == 0)
+        {
+            Console.WriteLine("Hoy no ha habido ventas por el momento");
+        }
+        else
+        {
+            int paresVendidos = 0;
+            int indiceMayor = 0;
+
+            for (int i = 0; i < totales.Count; i++)
+            {
+                paresVendidos += pares[i];
+
+                if (totales[i] > totales[indiceMayor])
+                {
+                    indiceMayor = i;
+                }
+            }
+
+            double suma = SumarTotales(totales);
+
+            Console.WriteLine("Ventas: " + totales.Count);
+            Console.WriteLine("Pares vendidos: " + paresVendidos);
+            Console.WriteLine("Dinero Ganado: " + suma.ToString("F2") + "€");
+            Console.WriteLine("Media por venta: " + (suma / totales.Count).ToString("F2") + "€");
+            Console.WriteLine("Mayor venta: " + totales[indiceMayor].ToString("F2") + "€ de " + clientes[indiceMayor]);
+        }
+
+        Console.WriteLine("Dinero Gastado: " + dineroGastado.ToString("F2") + "€");
+    }
+
+    static void MostrarInforme(string[] marcas, string[] modalidades, int[,] informe)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Informe de actividad ---");
+
+        int totalGeneral = 0;
+
+        for (int f = 0; f < informe.GetLength(0); f++)
+        {
+            int totalFila = 0;
+
+            Console.WriteLine(marcas[f]);
+
+            for (int c = 0; c < informe.GetLength(1); c++)
+            {
+                Console.WriteLine("  " + modalidades[c] + ": " + informe[f, c]);
+                totalFila += informe[f, c];
+            }
+
+            Console.WriteLine("  Total " + marcas[f] + ": " + totalFila);
+            totalGeneral += totalFila;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("--- Totales por modalidad ---");
+
+        for (int c = 0; c < informe.GetLength(1); c++)
+        {
+            int totalColumna = 0;
+
+            for (int f = 0; f < informe.GetLength(0); f++)
+            {
+                totalColumna += informe[f, c];
+            }
+
+            Console.WriteLine(modalidades[c] + ": " + totalColumna);
+        }
+
+        Console.WriteLine("Total de ventas: " + totalGeneral);
     }
 
     static void MostrarInventario(string[] nombres, double[] precios, int[] stock)
